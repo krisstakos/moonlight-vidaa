@@ -1,0 +1,12 @@
+#!/bin/sh
+# runsv runs this as the Moonlight service user.
+cd /APPS/tiles/moonlight || exit 1
+B=/var/local/tvtools/busybox
+LOG=service/logs/lifecycle.log
+if [ -f "$LOG" ] && [ "$("$B" wc -c < "$LOG")" -ge 65536 ]; then
+    "$B" mv -f "$LOG" "$LOG.previous"
+fi
+printf '%s Starting Moonlight service\n' "$("$B" date)" >> "$LOG"
+# Video goes to the TV's own player when it is running, otherwise over WebRTC.
+export VIDAA_PLAYER=/dev/shm/moonlight-player/player.sock
+exec ./moon-service

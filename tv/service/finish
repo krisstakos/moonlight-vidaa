@@ -1,0 +1,5 @@
+#!/bin/sh
+B=/var/local/tvtools/busybox
+printf '%s Moonlight service exited (code=%s signal=%s); retrying in 5 seconds\n' \
+    "$("$B" date)" "$1" "$2" >> /APPS/tiles/moonlight/service/logs/lifecycle.log
+exec "$B" sleep 5

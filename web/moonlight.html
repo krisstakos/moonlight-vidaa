@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Moonlight</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:4vh 5vw;background:radial-gradient(ellipse at top right,#203649,#0b131e 75%);min-height:92vh;color:#f2f7fa;font:1.55vw Arial,sans-serif}
+header,form{display:flex;align-items:center;gap:1.3vw}header{margin-bottom:2vh;position:sticky;top:0;z-index:2;background:#111e2a;padding:1vh 0}
+header img{width:3.8vw}h1{font-size:2.9vw;margin:0}small{margin-left:auto;color:#a6c3dd;font-size:1.2vw}
+button,input{font:inherit;padding:.9vw 1.3vw;border:0;border-radius:.5vw;background:#263a4d;color:inherit}
+input{width:22vw;background:#101c29;border:2px solid #477199}
+:focus{outline:.24vw solid #79e1ff;outline-offset:.25vw}button:focus{background:#a6efff;color:#061827}
+#computers{display:flex;gap:1vw;flex-wrap:wrap;margin-bottom:2vh}#computers button{font-size:1.35vw}#computers button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #73e5ff}#scan{margin-left:auto}
+#status{color:#adebff;font-size:1.2vw;min-height:1.5vw;margin:1.6vh 0}#padDetails{font-size:1vw;color:#a6c3dd}
+h2{font-size:1.6vw;margin:2vh 0 1.2vh}section{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.5vw}section.compact{grid-template-columns:repeat(7,minmax(0,1fr))}
+section button{padding:0;overflow:hidden;text-align:left;background:#203246}section button:focus{background:#a6efff;color:#061827}
+.art{display:flex;align-items:center;justify-content:center;height:22vw;aspect-ratio:3/4;background:linear-gradient(145deg,#2c506b,#152637);overflow:hidden;position:relative}.compact .art{height:15.4vw}.art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.art .fallback{font-size:3vw;color:#b5d8e9;letter-spacing:.1em}.appName{display:block;padding:.75vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.3vw}
+#settingsPanel{max-width:70vw;margin:auto}#settingsPanel h2{color:#83c9e6;font-size:1.4vw;margin:2.5vh 0 1vh}.setting{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;margin:.7vh 0;padding:1vw 1.4vw}.setting span:last-child{font-weight:bold;font-size:1.35vw}#settingsBack{margin-top:1vh}#settingsPanel p{color:#abc4d8;font-size:1.2vw}
+video{position:fixed;inset:0;width:100%;height:100%;background:black;z-index:10;object-fit:contain}#performance{position:fixed;top:2vh;left:2vw;z-index:11;background:#000b;padding:.7vw 1vw;font:1.15vw monospace;white-space:pre-line}
+/* Native playback: the TV's own player shows the game on the video layer behind this page. */
+html.native,html.native body{background:transparent!important;overflow:hidden}html.native body>*{visibility:hidden!important}
+</style>
+<header><img src="/moonlight.svg" alt=""><h1>Moonlight</h1><small><span id="streamSummary"></span><span id="padStatus"></span></small><button id="settingsOpen" type="button">Settings</button></header>
+<main id="library">
+<nav id="computers" aria-label="Sunshine PCs"><button id="scan" type="button">Find PCs</button></nav>
+<form><label for="host">PC address</label><input id="host" inputmode="decimal" placeholder="192.168.1.10" maxlength="15"><button id="load">Load games</button><button type="button" id="pair" hidden>Pair PC</button></form>
+<p id="padDetails" hidden></p><p id="status" role="status">Connecting to local service…</p>
+<h2 id="libraryTitle" hidden>Games &amp; apps</h2><section aria-label="Games and apps"></section>
+</main>
+<div id="settingsPanel" hidden><button id="settingsBack">Back to games</button><div id="settingRows"></div><p>H.264 video · Stereo audio. 4K is experimental on this TV. Changes apply to the next stream.</p></div>
+<video hidden autoplay playsinline></video><div id="performance" hidden></div>
+<script src="/moonlight-rtc.js"></script>
+<script>
+const host = document.querySelector('#host');
+const games = document.querySelector('section');
+const statusLine = document.querySelector('#status');
+const video = document.querySelector('video');
+const socket = new WebSocket('ws://' + location.host + '/ws');
+let receiver, busy = false, nativeVideo = false;
+const computers = document.querySelector('#computers');
+const scan = document.querySelector('#scan');
+const pair = document.querySelector('#pair');
+const load = document.querySelector('#load');
+const settingsOpen = document.querySelector('#settingsOpen');
+const settingsPanel = document.querySelector('#settingsPanel');
+const settingsBack = document.querySelector('#settingsBack');
+const library = document.querySelector('#library');
+const performanceOverlay = document.querySelector('#performance');
+const choices = [
+  ['Video', 'height', 'Resolution', [[720,'720p'],[900,'900p'],[1080,'1080p'],[1440,'1440p'],[1800,'1800p'],[2160,'4K']],1080],
+  ['Video', 'fps', 'Frame rate', [[30,'30 FPS'],[60,'60 FPS']],60],
+  ['Video', 'bitrate', 'Video bitrate', [5,10,15,20,30,40,50,60,80].map(n=>[n*1000,n+' Mbps']),20000],
+  ['Video', 'lowDelay', 'Low delay', [[false,'Off'],[true,'On']],true],
+  ['Video', 'stretch', 'Stretch video', [[false,'Off'],[true,'On']],false],
+  ['Audio & host', 'hostAudio', 'Play audio on PC', [[false,'Off'],[true,'On']],false],
+  ['Audio & host', 'optimize', 'Optimize game settings', [[false,'Off'],[true,'On']],false],
+  ['Controller', 'deadzone', 'Stick deadzone', [0,5,7,10,12,15,20].map(n=>[n,n+'%']),12],
+  ['Controller', 'flipButtons', 'Swap A/B and X/Y', [[false,'Off'],[true,'On']],false],
+  ['Interface', 'compact', 'Smaller game tiles', [[false,'Off'],[true,'On']],false],
+  ['Interface', 'stats', 'Performance overlay', [[false,'Off'],[true,'On']],false],
+  ['Interface', 'diagnostics', 'Controller diagnostics', [[false,'Off'],[true,'On']],false]
+];
+let storedSettings = {};
+try { storedSettings = JSON.parse(localStorage.getItem('moonlightSettings') || '{}') || {}; } catch {}
+const settings = {};
+for (const [,key,,values,fallback] of choices) settings[key] = values.some(([v])=>v===storedSettings[key]) ? storedSettings[key] : fallback;
+function applySettings() {
+  document.querySelector('#streamSummary').textContent = (settings.height===2160?'4K':settings.height+'p')+' · '+settings.fps+' FPS · '+settings.bitrate/1000+' Mbps';
+  games.classList.toggle('compact', settings.compact);
+  video.style.objectFit = settings.stretch ? 'fill' : 'contain';
+  document.querySelector('#padDetails').hidden = !settings.diagnostics;
+  try { localStorage.setItem('moonlightSettings',JSON.stringify(settings)); } catch {}
+}
+function changeSetting(button, direction) {
+  const [,key,,values] = choices[Number(button.dataset.setting)];
+  const index = values.findIndex(([v])=>v===settings[key]);
+  const [value,label] = values[(index+direction+values.length)%values.length];
+  settings[key]=value;
+  button.lastElementChild.textContent=label;
+  applySettings();
+}
+let category = '';
+choices.forEach(([group,key,label,values],index)=>{
+  const rows=document.querySelector('#settingRows');
+  if(category!==group){ const heading=document.createElement('h2'); heading.textContent=group; rows.appendChild(heading); category=group; }
+  const button=document.createElement('button'); button.className='setting';button.dataset.setting=index;
+  const name=document.createElement('span');name.textContent=label;
+  const value=document.createElement('span');value.textContent=values.find(([v])=>v===settings[key])[1];
+  button.append(name,value);button.onclick=()=>changeSetting(button,1);rows.appendChild(button);
+});
+function closeSettings(){settingsPanel.hidden=true;library.hidden=false;settingsOpen.focus();}
+settingsOpen.onclick=()=>{if(busy)return;if(!settingsPanel.hidden){closeSettings();return;}library.hidden=true;settingsPanel.hidden=false;settingsBack.focus();};
+settingsBack.onclick=closeSettings;
+applySettings();
+let saved = '', editing = false, autoConnect = true;
+try { saved = localStorage.getItem('pc') || ''; } catch {}
+host.value = saved;
+function highlightPC() {
+  for (const button of computers.querySelectorAll('[data-host]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.host === host.value.trim()));
+  }
+}
+function selectPC(address) {
+  if (busy) return;
+  host.value = address;
+  editing = false;
+  highlightPC();
+  request('apps');
+}
+host.oninput = () => {
+  editing = true;
+  pair.hidden = true;
+  highlightPC();
+};
+host.onfocus = () => { editing = true; };
+function discover() {
+  if (busy) return;
+  scan.textContent = 'Finding PCs…';
+  send({t:'discover'});
+}
+scan.onclick = discover;
+function showPCs(pcs) {
+  scan.textContent = 'Find PCs';
+  const focused = document.activeElement.dataset.host;
+  computers.querySelectorAll('[data-host]').forEach(button => button.remove());
+  for (const pc of pcs) {
+    const button = document.createElement('button');
+    button.dataset.host = pc.host;
+    button.textContent = pc.name + '  ·  ' + pc.host;
+    button.onclick = () => selectPC(pc.host);
+    computers.insertBefore(button, scan);
+    if (focused === pc.host) button.focus();
+  }
+  highlightPC();
+  if (!autoConnect || busy || editing) return;
+  autoConnect = false;
+  const previous = pcs.find(pc => pc.host === saved);
+  const target = previous || (pcs.length === 1 ? pcs[0] : null);
+  if (target || (!pcs.length && saved)) {
+    selectPC(target ? target.host : saved);
+  } else {
+    statusLine.textContent = pcs.length ? 'Select your PC.' : 'No PCs found. Enter the PC address or try Find PCs again.';
+    if(settingsPanel.hidden) computers.firstElementChild.focus();
+  }
+}
+function send(message) {
+  if (socket.readyState === 1) socket.send(JSON.stringify(message));
+}
+function reset(reason) {
+  if (receiver) receiver.close();
+  receiver = null;
+  busy = false;
+  document.documentElement.classList.remove('native');
+  video.hidden = true;
+  performanceOverlay.hidden = true;
+  statusLine.textContent = reason;
+}
+function request(t) {
+  if (busy || socket.readyState !== 1) return;
+  autoConnect = false;
+  pair.hidden = true;
+  scan.textContent = 'Find PCs';
+  busy = true;
+  games.textContent = '';
+  document.querySelector('#libraryTitle').hidden=true;
+  statusLine.textContent = 'Contacting Sunshine…';
+  send({t, host:host.value.trim()});
+}
+document.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  request('apps');
+};
+document.querySelector('#pair').onclick = () => request('pair');
+socket.onopen = () => {
+  statusLine.textContent = 'Looking for Sunshine on your network…';
+  discover();
+};
+socket.onclose = () => reset('Local service disconnected. Reopen Moonlight.');
+socket.onmessage = event => {
+  const msg = JSON.parse(event.data);
+  if (msg.event === 'pcs') { showPCs(msg.pcs); return; }
+  if (msg.event === 'unpaired') {
+    reset('Select Pair PC to connect this TV to Sunshine.');
+    host.value = msg.host;
+    pair.hidden = false;
+    pair.focus();
+    return;
+  }
+  if (msg.event === 'waking') statusLine.textContent = 'Waking your PC… This can take a minute. Press Back to cancel.';
+  if (msg.event === 'pin') statusLine.textContent = 'Enter ' + msg.pin + ' in Sunshine on your PC.';
+  if (msg.event === 'stopped') reset(msg.reason);
+  if (msg.event === 'rtc-offer' && receiver) {
+    nativeVideo = !/^m=video/m.test(msg.sdp); // Sound only: the TV's own player shows the picture.
+    receiver.offer(msg);
+  }
+  // The bridge reports this once the player has shown the first frame.
+  if (msg.event === 'rtc-stats' && receiver && nativeVideo) document.documentElement.classList.add('native');
+  if (msg.event !== 'apps') return;
+  busy = false;
+  saved = host.value = msg.host;
+  highlightPC();
+  try { localStorage.setItem('pc', saved); } catch {}
+  statusLine.textContent = msg.apps.length ? 'Select a game. Press Back to stop streaming.' : 'No games configured in Sunshine.';
+  games.textContent = '';
+  document.querySelector('#libraryTitle').hidden=!msg.apps.length;
+  for (const app of msg.apps) {
+    const button = document.createElement('button');
+    const art = document.createElement('span');art.className='art';
+    const fallback=document.createElement('span');fallback.className='fallback';fallback.textContent=app.name.slice(0,2).toUpperCase();art.appendChild(fallback);
+    const image=document.createElement('img');image.alt='';image.loading='lazy';image.onerror=()=>image.remove();
+    image.src='/artwork?host='+encodeURIComponent(msg.host)+'&id='+encodeURIComponent(app.id);art.appendChild(image);
+    const name=document.createElement('span');name.className='appName';name.textContent=app.name;
+    button.append(art,name);
+    button.onclick = () => {
+      if (busy) return;
+      busy = true;
+      statusLine.textContent = 'Starting ' + app.name + '…';
+      let lastDelay=0, lastEmitted=0;
+      findRecorder();
+      receiver = new VidaaRtcReceiver(video, send, report => {
+        if (report.error || report.rtcConnectionState === 'failed') send({t:'stop'});
+        if (recording) { record('stats', {...report, polls, worstPoll:Math.round(worstPoll)}); polls = 0; worstPoll = 0; }
+        if(settings.stats && Number.isFinite(report.rtcFramesDecoded)) {
+          const fps=Number.isFinite(report.rtcFramesPerSecond)?report.rtcFramesPerSecond.toFixed(1):'–';
+          const decode=report.rtcFramesDecoded && Number.isFinite(report.rtcTotalDecodeTime)?(1000*report.rtcTotalDecodeTime/report.rtcFramesDecoded).toFixed(1)+' ms':'–';
+          // Average time a frame waited in the browser since the last report.
+          const emitted=report.rtcJitterBufferEmittedCount, delay=report.rtcJitterBufferDelay;
+          const buffer=emitted>lastEmitted?(1000*(delay-lastDelay)/(emitted-lastEmitted)).toFixed(0)+' ms':'–';
+          if(Number.isFinite(emitted)&&Number.isFinite(delay)){lastEmitted=emitted;lastDelay=delay;}
+          performanceOverlay.textContent=(report.rtcFrameWidth||'?')+' × '+(report.rtcFrameHeight||'?')+' · '+fps+' FPS\nBuffer '+buffer+' · Decode '+decode+' · Dropped '+(report.rtcFramesDropped||0)+' · Lost packets '+(report.rtcPacketsLost||0)+' · Freezes '+(Number.isFinite(report.rtcFreezeCount)?report.rtcFreezeCount:'–');
+          performanceOverlay.hidden=video.hidden;
+        }
+      }, settings.lowDelay);
+      send({t:'start', id:app.id, pad:readPad(), settings});
+    };
+    games.appendChild(button);
+  }
+  if(settingsPanel.hidden) games.firstChild?.focus();
+};
+video.onplaying = () => { if (receiver && !nativeVideo) video.hidden = false; };
+// The HID driver can deliver both keyboard arrows and Gamepad API input.
+let lastMenuMove = -Infinity;
+const MENU_MOVE_INTERVAL = 300;
+function moveMenu(direction) {
+  const now=performance.now();
+  if (now-lastMenuMove<MENU_MOVE_INTERVAL) return;
+  lastMenuMove=now;
+  if(!settingsPanel.hidden && ['ArrowLeft','ArrowRight'].includes(direction) && document.activeElement.dataset.setting!==undefined){
+    changeSetting(document.activeElement,direction==='ArrowRight'?1:-1);return;
+  }
+  const columns=settings.compact?7:5;
+  const rows = !settingsPanel.hidden ? [[settingsBack],...[...document.querySelectorAll('.setting')].map(button=>[button])] : [
+    [settingsOpen],
+    [...computers.querySelectorAll('button')],
+    [host,load,pair].filter(item => !item.hidden)
+  ];
+  if(settingsPanel.hidden) for (let i=0; i<games.children.length; i+=columns) rows.push([...games.children].slice(i,i+columns));
+  let y = rows.findIndex(row => row.includes(document.activeElement));
+  let x = y < 0 ? 0 : rows[y].indexOf(document.activeElement);
+  if (y < 0) y = 0;
+  else if (direction === 'ArrowUp') y--;
+  else if (direction === 'ArrowDown') y++;
+  else x += direction === 'ArrowRight' ? 1 : -1;
+  y = Math.max(0, Math.min(rows.length-1, y));
+  rows[y][Math.max(0,Math.min(rows[y].length-1,x))].focus();
+}
+document.onkeydown = event => {
+  if(!settingsPanel.hidden && [8,27,461,10009].includes(event.keyCode)){event.preventDefault();closeSettings();return;}
+  if (busy && [8,27,461,10009].includes(event.keyCode)) {
+    const pad=readPad();
+    // Some HID gamepads additionally emit Escape for a trigger.
+    if (event.keyCode===27 && pad.connected && pad.rt>25) {
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    send({t:'stop'});
+    return;
+  }
+  if (busy || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  if (!lastDirection) moveMenu(event.key);
+};
+// Standard Gamepad API mapping to Moonlight's Xbox-compatible state.
+const buttonFlags = [0x1000,0x2000,0x4000,0x8000,0x100,0x200,0,0,
+  0x20,0x10,0x40,0x80,1,2,4,8,0x400];
+// PG-9129 exposes Linux BTN_GAMEPAD order and separate gas/brake axes.
+const pg9129Flags = [0x1000,0x2000,0,0x4000,0x8000,0,0x100,0x200,0,0,
+  0x20,0x10,0x400,0x40,0x80];
+function isPG9129(pad) {
+  return pad.mapping !== 'standard' && /PG-9129|1949.*0402/i.test(pad.id || '');
+}
+const movedAxes = new Set();
+function readPad() {
+  const pad = Array.from(navigator.getGamepads?.() || []).find(p => p && p.connected);
+  if (!pad) return {connected:false};
+  const axis = (i, sign=1) => {
+    const value = Math.max(-1,Math.min(1,pad.axes[i] || 0));
+    return Math.abs(value)<settings.deadzone/100 ? 0 : Math.round(value*32767*sign);
+  };
+  const rawPG9129 = isPG9129(pad);
+  const mapping = rawPG9129 ? pg9129Flags : buttonFlags;
+  let flags=mapping.reduce((flags,flag,i)=>flags|(pad.buttons[i]?.pressed?flag:0),0);
+  if(settings.flipButtons){
+    const face=flags&0xf000;
+    flags=(flags&0x0fff)|((face&0x5000)<<1)|((face&0xa000)>>1);
+  }
+  const trigger = (axisIndex, buttonIndex) => {
+    const value = pad.axes[axisIndex];
+    // The 43A5FE browser never updates the LT axis: it stays at 0, which would read
+    // as half pressed. Use the trigger's button until the axis has really moved.
+    if (value) movedAxes.add(axisIndex);
+    if (!movedAxes.has(axisIndex)) return pad.buttons[buttonIndex]?.pressed ? 255 : 0;
+    return Math.round(Math.max(0, Math.min(1, (value+1)/2))*255);
+  };
+  // Unmapped Linux HID controllers can expose a separate pair of hat axes.
+  if (pad.mapping !== 'standard' && pad.axes.length >= 8) {
+    if(pad.axes[6]<-.5)flags|=4;
+    if(pad.axes[6]>.5)flags|=8;
+    if(pad.axes[7]<-.5)flags|=1;
+    if(pad.axes[7]>.5)flags|=2;
+  }
+  return {
+    connected:true,
+    buttons:flags,
+    lt:rawPG9129 ? trigger(5,8) : Math.round((pad.buttons[6]?.value || 0)*255),
+    rt:rawPG9129 ? trigger(4,9) : Math.round((pad.buttons[7]?.value || 0)*255),
+    lx:axis(0),ly:axis(1,-1),rx:axis(2),ry:axis(3,-1)
+  };
+}
+// Local troubleshooting only: if a recorder listens on this TV, send it stream
+// statistics and what the browser sees of the controller. Off otherwise.
+let recording = false, lastSeen = '', polls = 0, worstPoll = 0, previousPoll = 0;
+function record(kind, data) {
+  if (recording) fetch('http://127.0.0.1:8885/', {method:'POST', mode:'no-cors', body:kind+' '+Math.round(performance.now())+' '+JSON.stringify(data)}).catch(() => { recording = false; });
+}
+function findRecorder() {
+  recording = false;
+  fetch('http://127.0.0.1:8885/', {mode:'no-cors'}).then(() => { recording = true; lastSeen = ''; record('settings', settings); }).catch(() => {});
+}
+function recordPad(raw, pad) {
+  const now = performance.now();
+  if (previousPoll) worstPoll = Math.max(worstPoll, now-previousPoll);
+  previousPoll = now; polls++;
+  if (!raw) return;
+  const seen = JSON.stringify([raw.id, raw.mapping, raw.buttons.map((b,i)=>b.pressed?i:-1).filter(i=>i>=0), pad.buttons, pad.lt, pad.rt]);
+  if (seen !== lastSeen) { lastSeen = seen; record('pad', JSON.parse(seen)); }
+}
+let lastPad = '', lastButtons = 0, lastDirection = '', nextDirection = 0;
+function pollPad() {
+  const pad = readPad();
+  const raw=Array.from(navigator.getGamepads?.() || []).find(p=>p && p.connected);
+  if(raw && !receiver && settings.diagnostics){
+    const active=raw.buttons.map((b,i)=>b.pressed?i:null).filter(i=>i!==null);
+    const values=raw.axes.map(a=>a.toFixed(2));
+    document.querySelector('#padDetails').textContent=(isPG9129(raw)?'PG-9129':raw.mapping||'Raw')+' · buttons '+active.join(',')+' · axes '+values.join(' ')+
+      ' · LB '+Number(Boolean(pad.buttons&0x100))+' RB '+Number(Boolean(pad.buttons&0x200))+' LT '+pad.lt+' RT '+pad.rt;
+  }
+  const indicator = document.querySelector('#padStatus');
+  const label = pad.connected ? ' · Controller connected' : ' · Connect controller';
+  if (indicator.textContent !== label) indicator.textContent = label;
+  if (receiver) {
+    if (recording) recordPad(raw, pad);
+    const state = JSON.stringify(pad);
+    if (state !== lastPad) {
+      send({t:'pad',pad});
+      lastPad = state;
+    }
+  } else {
+    lastPad = '';
+    if (!busy && pad.connected) {
+      const flags = pad.buttons || 0;
+      const direction = flags&1 || pad.ly>16000?'ArrowUp':
+        flags&2 || pad.ly<-16000?'ArrowDown':
+        flags&4 || pad.lx<-16000?'ArrowLeft':
+        flags&8 || pad.lx>16000?'ArrowRight':'';
+      const now = performance.now();
+      if (direction && (direction!==lastDirection || now>=nextDirection)) {
+        moveMenu(direction);
+        nextDirection=now+(direction===lastDirection?300:650);
+      }
+      lastDirection=direction;
+      const selectFlag=settings.flipButtons?0x2000:0x1000;
+      const backFlag=settings.flipButtons?0x1000:0x2000;
+      if(!settingsPanel.hidden && (flags&backFlag) && !(lastButtons&backFlag)) closeSettings();
+      if ((flags&selectFlag) && !(lastButtons&selectFlag) && document.activeElement.tagName==='BUTTON')
+        document.activeElement.click();
+    } else {
+      lastDirection='';
+    }
+  }
+  lastButtons=pad.buttons || 0;
+  requestAnimationFrame(pollPad);
+}
+pollPad();
+document.addEventListener('visibilitychange', () => { if (document.hidden && busy) send({t:'stop'}); });
+window.onpagehide = () => socket.close();
+</script>
+</html>

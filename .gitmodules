@@ -1,0 +1,20 @@
+[submodule "third_party/vidaaOS-moonlight"]
+	path = third_party/vidaaOS-moonlight
+	url = https://github.com/jh1909/vidaaOS-moonlight.git
+	shallow = true
+[submodule "third_party/moonlight-embedded"]
+	path = third_party/moonlight-embedded
+	url = https://github.com/moonlight-stream/moonlight-embedded.git
+	shallow = true
+[submodule "third_party/libdatachannel"]
+	path = third_party/libdatachannel
+	url = https://github.com/paullouisageneau/libdatachannel.git
+	shallow = true
+[submodule "third_party/openssl"]
+	path = third_party/openssl
+	url = https://github.com/openssl/openssl.git
+	shallow = true
+[submodule "third_party/FFmpeg"]
+	path = third_party/FFmpeg
+	url = https://github.com/FFmpeg/FFmpeg.git
+	shallow = true

@@ -1,0 +1,10 @@
+#!/bin/sh
+# BusyBox runsv starts this as root; huiplayer keeps root only to create its socket,
+# then runs as the browser's user. Libraries: the browser's own search path.
+D=/dev/shm/moonlight-player
+mkdir -p $D && chmod 755 $D || exit 1
+P=/opt/pkgs/tv.vidaa.lib.odin/CHA/; U=/mtd_apexe/board
+export HOME=/ LD_HWCAP_MASK=0
+LD_LIBRARY_PATH=$P/odinlib:$P/thirdlib/std-c++-libs:$P/thirdlib/nss:$P/thirdlib:/opt/pkgs/tv.vidaa.app.browser/CHA/lib:/opt/webengine/lib:/opt/webengine/opera_dir/uva_backends:/opt/webengine/opera_dir/uva_drm_backends:/vendor/lib/utopia/mi_ipc_client:/vendor/lib/utopia:/vendor/lib/appipc:/basic/lib:/vendor/lib:/vendor/lib/WVCENC:/vendor/lib/playready:/opt/mmlib:$U/lib:$U/lib/dfb:$U/lib/atsc:$U/lib/nlib:$U/lib/libs:$U/lib/client:$U/com.nvt.nflx/lib:$U/com.nvt.ntts/lib:/usr/local/lib:/mslib
+export LD_LIBRARY_PATH
+exec ./huiplayer $D/player.sock 19001 >>$D/log 2>&1 </dev/null

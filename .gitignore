@@ -1,0 +1,13 @@
+build/
+.tools/
+__pycache__/
+*.pyc
+*.o
+# Never commit pairing keys or device settings
+keys/
+*.pem
+*.key
+*.p12
+wake.json
+tv.env
+.env
