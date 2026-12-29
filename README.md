@@ -127,6 +127,7 @@ start with the PC. On Windows, turn off Fast Startup to wake from a full shutdow
 
 ## Known limits
 
+- Wake-on-LAN and the 900p, 1440p and 1800p sizes are new and not yet tested on a TV
 - H.264 and stereo only: no HDR, HEVC, AV1 or surround sound
 - 30 or 60 FPS
 - Library locations, user numbers and the player's behaviour were found on one model
