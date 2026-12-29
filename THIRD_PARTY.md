@@ -25,7 +25,8 @@ While building, `scripts/build_receiver.py` changes a temporary copy of libgames
 | `receiver/native_client.c` | vidaaOS-moonlight | Artwork, quality settings, quitting the previous game, controller input, mouse mode |
 | `bridge/rtc_bridge.cpp`, `bridge/rtc_pacer_api.cpp` | vidaaOS-moonlight | Video to the TV's own player, shorter playout delay |
 | `scripts/build_receiver.py`, `scripts/build_bridge.py` | vidaaOS-moonlight | Folder layout, limits on answers |
-| `web/moonlight-rtc.js`, `web/moonlight.svg` | vidaaOS-moonlight | Low delay and statistics; label |
+| `web/moonlight-rtc.js` | vidaaOS-moonlight | Low delay and statistics |
+| `web/moonlight.svg` | `app/res/moonlight.svg` from [moonlight-qt](https://github.com/moonlight-stream/moonlight-qt) (GPL-3.0) | None, this is the official Moonlight icon |
 
 Compare them with `third_party/vidaaOS-moonlight/projects/vidaa-stream/moonlight` and
 `third_party/vidaaOS-moonlight/launcher`.

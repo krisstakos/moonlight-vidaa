@@ -125,7 +125,8 @@ This project stands on other people's work. Thank you!
 | Project | Used for |
 | --- | --- |
 | [Moonlight Embedded](https://github.com/moonlight-stream/moonlight-embedded) and [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c) | Pairing, app control and the streaming protocol |
-| [vidaaOS-moonlight](https://github.com/jh1909/vidaaOS-moonlight) by jh1909 | The VIDAA port this began from: receiver, bridge, build method and icon |
+| [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt) | The icon |
+| [vidaaOS-moonlight](https://github.com/jh1909/vidaaOS-moonlight) by jh1909 | The VIDAA port this began from: receiver, bridge and build method |
 | [alvidaa](https://github.com/carteakey/alvidaa) by Kartikey Chauhan and contributors | Root access and the launcher for these TVs |
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) | WebRTC sound and fallback video |
 | [Sunshine](https://github.com/LizardByte/Sunshine) | The host on the PC |
