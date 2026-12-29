@@ -43,21 +43,7 @@ Try it on your computer: <code>python3 docs/demo/demo.py</code>, then open <code
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph PC
-    S[Sunshine]
-  end
-  subgraph TV
-    R[Receiver<br>Moonlight libraries] --> B[Bridge]
-    B -- video --> P[Player helper<br>TV's own decoder]
-    B -- sound --> W[Menu page<br>TV browser]
-    W -- controller --> G[Service]
-    G --> R
-  end
-  S == encrypted stream ==> R
-  R -- input --> S
-```
+<img src="docs/images/architecture.png" alt="Sunshine on the PC sends encrypted video and sound to the receiver on the TV. The bridge passes video to the player helper, which uses the TV's own decoder, and sound to the menu page. Controller input goes from the page through the service and receiver back to the PC. The service can also wake the PC.">
 
 | Folder | What it does |
 | --- | --- |

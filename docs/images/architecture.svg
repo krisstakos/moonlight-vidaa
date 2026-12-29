@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Sunshine on the PC sends video and sound to the receiver on the TV. The bridge passes video to the player helper and sound to the menu page. Controller input goes from the page through the service and receiver back to the PC.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#79e1ff"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffc46b"/></marker>
+  </defs>
+  <rect width="1280" height="560" rx="18" fill="#0b131e"/>
+  <g fill="#132131" stroke="#35506a" stroke-width="2"><rect x="30" y="40" width="220" height="490" rx="16"/><rect x="420" y="40" width="830" height="490" rx="16"/></g>
+  <g fill="#a6c3dd" font-size="22" font-weight="bold"><text x="54" y="78">Your PC</text><text x="444" y="78">Your TV</text></g>
+  <g fill="#263a4d" stroke="#5d86a8" stroke-width="2">
+    <rect x="50" y="200" width="180" height="110" rx="12"/><rect x="450" y="200" width="200" height="110" rx="12"/><rect x="735" y="200" width="180" height="110" rx="12"/>
+    <rect x="1010" y="95" width="215" height="110" rx="12"/><rect x="1010" y="300" width="215" height="110" rx="12"/><rect x="450" y="400" width="200" height="110" rx="12"/>
+  </g>
+  <g fill="#f2f7fa" font-size="22" font-weight="bold" text-anchor="middle">
+    <text x="140" y="250">Sunshine</text><text x="550" y="250">Receiver</text><text x="825" y="250">Bridge</text><text x="1117" y="145">Player helper</text><text x="1117" y="350">Menu page</text><text x="550" y="450">Service</text>
+  </g>
+  <g fill="#b9cfe2" font-size="17" text-anchor="middle">
+    <text x="140" y="278">runs the game</text><text x="550" y="278">Moonlight libraries</text><text x="825" y="278">splits the stream</text><text x="1117" y="173">TV's own decoder</text><text x="1117" y="378">TV browser</text><text x="550" y="478">finds and wakes PCs</text>
+  </g>
+  <g fill="none" stroke="#79e1ff" stroke-width="4" marker-end="url(#a)">
+    <path d="M230 235H448"/><path d="M650 255H733"/><path d="M915 235H962V150H1008"/><path d="M915 275H962V355H1008"/>
+  </g>
+  <g fill="none" stroke="#ffc46b" stroke-width="4" marker-end="url(#b)">
+    <path d="M1117 410V470H652"/><path d="M550 400V312"/><path d="M450 280H232"/><path d="M450 455H252" stroke-dasharray="10 8"/>
+  </g>
+  <g font-size="17" text-anchor="middle">
+    <g fill="#79e1ff"><text x="335" y="205">video, sound</text><text x="335" y="224" font-size="14">(encrypted)</text><text x="950" y="185" text-anchor="end">video</text><text x="950" y="345" text-anchor="end">sound</text></g>
+    <g fill="#ffc46b"><text x="335" y="306">controller,</text><text x="335" y="327">mouse</text><text x="885" y="494">controller</text><text x="335" y="441">wake signal</text></g>
+  </g>
+</svg>
