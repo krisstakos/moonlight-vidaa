@@ -28,6 +28,7 @@ own low-delay video player.
 - **Up to 4K at 60 FPS and 80 Mbit/s**, H.264 with stereo sound
 - **Low delay:** the TV's own player took about 12 ms from receiving a frame to showing it (median, on the 43A5FE)
 - **Six 16:9 sizes:** 720p, 900p, 1080p, 1440p, 1800p and 4K
+- **Recommended bitrate** picked for each size and frame rate, based on Moonlight's own defaults; you can still change it
 - **Finds your PC by itself** and shows your games with their covers
 - **Wake-on-LAN:** wakes a sleeping PC when you open the app
 - **Controller support** in the menu and in games, with adjustable stick deadzone

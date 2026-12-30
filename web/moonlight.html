@@ -60,6 +60,15 @@ const choices = [
   ['Interface', 'stats', 'Performance overlay', [[false,'Off'],[true,'On']],false],
   ['Interface', 'diagnostics', 'Controller diagnostics', [[false,'Off'],[true,'On']],false]
 ];
+// Mbps for [30, 60] FPS: Moonlight's desktop defaults, rounded up to the next listed bitrate.
+const RECOMMENDED = {720:[5,10],900:[10,15],1080:[10,20],1440:[20,40],1800:[30,60],2160:[40,80]};
+const recommendedBitrate = () => RECOMMENDED[settings.height][settings.fps===30?0:1]*1000;
+function settingLabel(key, values) {
+  const label=values.find(([v])=>v===settings[key])[1];
+  if(key!=='bitrate') return label;
+  const best=recommendedBitrate();
+  return label+(settings.bitrate===best ? ' (recommended)' : ' (recommended: '+best/1000+')');
+}
 let storedSettings = {};
 try { storedSettings = JSON.parse(localStorage.getItem('moonlightSettings') || '{}') || {}; } catch {}
 const settings = {};
@@ -74,9 +83,12 @@ function applySettings() {
 function changeSetting(button, direction) {
   const [,key,,values] = choices[Number(button.dataset.setting)];
   const index = values.findIndex(([v])=>v===settings[key]);
-  const [value,label] = values[(index+direction+values.length)%values.length];
-  settings[key]=value;
-  button.lastElementChild.textContent=label;
+  settings[key]=values[(index+direction+values.length)%values.length][0];
+  if(key==='height' || key==='fps') settings.bitrate=recommendedBitrate();
+  for(const row of document.querySelectorAll('.setting')) {
+    const [,rowKey,,rowValues]=choices[Number(row.dataset.setting)];
+    row.lastElementChild.textContent=settingLabel(rowKey,rowValues);
+  }
   applySettings();
 }
 let category = '';
@@ -85,7 +97,7 @@ choices.forEach(([group,key,label,values],index)=>{
   if(category!==group){ const heading=document.createElement('h2'); heading.textContent=group; rows.appendChild(heading); category=group; }
   const button=document.createElement('button'); button.className='setting';button.dataset.setting=index;
   const name=document.createElement('span');name.textContent=label;
-  const value=document.createElement('span');value.textContent=values.find(([v])=>v===settings[key])[1];
+  const value=document.createElement('span');value.textContent=settingLabel(key,values);
   button.append(name,value);button.onclick=()=>changeSetting(button,1);rows.appendChild(button);
 });
 function closeSettings(){settingsPanel.hidden=true;library.hidden=false;settingsOpen.focus();}
